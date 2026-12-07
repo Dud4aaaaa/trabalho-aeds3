@@ -1,5 +1,6 @@
 
 let pyodide = null;
+let initializationPromise = null;
 
 
 // ========================================
@@ -28,25 +29,35 @@ async function loadPythonFile(filename) {
 
 export async function initializePython() {
 
-    if (pyodide !== null) {
-        return pyodide;
+    if (!initializationPromise) {
+
+        initializationPromise = (async () => {
+
+            console.log("Inicializando ambiente Python...");
+
+            pyodide = await loadPyodide();
+
+            console.log("Python inicializado com sucesso!");
+
+            await pyodide.loadPackage("pillow");
+
+            console.log("Pillow carregado com sucesso!");
+
+            await loadPythonFile("bitmap.py");
+            await loadPythonFile("grafo.py");
+
+            return pyodide;
+
+        })().catch(error => {
+
+            initializationPromise = null;
+            pyodide = null;
+
+            throw error;
+        });
     }
 
-    console.log("Inicializando ambiente Python...");
-
-    pyodide = await loadPyodide();
-
-    console.log("Python inicializado com sucesso!");
-
-    await pyodide.loadPackage("pillow");
-
-    console.log("Pillow carregado com sucesso!");
-
-    // Carrega os módulos originais da Duda
-    await loadPythonFile("bitmap.py");
-    await loadPythonFile("grafo.py");
-
-    return pyodide;
+    return initializationPromise;
 }
 
 
@@ -58,24 +69,28 @@ export async function processBitmap(file) {
 
     const python = await initializePython();
 
-    // Converte o arquivo em um vetor de bytes
     const buffer = await file.arrayBuffer();
     const bytes = new Uint8Array(buffer);
 
-    // Salva a imagem no sistema de arquivos virtual
     python.FS.writeFile("entrada.bmp", bytes);
 
-    // Executa o algoritmo original da Duda
     const result = python.runPython(`
 import json
-from grafo import resolver
+from grafo import resolver, resumir_setas
 
 grafo, caminho = resolver("entrada.bmp")
 
+setas = grafo.caminho_em_setas(caminho) if caminho else []
+
 resultado = {
-    "encontrado": bool(caminho),
+    "encontrado": caminho is not None,
+    "largura": grafo.largura,
+    "altura": grafo.altura,
+    "vertices": len(grafo.nos),
     "caminho": list(caminho) if caminho else [],
-    "distancia": len(caminho) - 1 if caminho else None
+    "distancia": len(caminho) - 1 if caminho else None,
+    "setas": setas,
+    "setas_resumidas": resumir_setas(setas)
 }
 
 print("Processamento concluído!")
@@ -83,6 +98,5 @@ print("Processamento concluído!")
 json.dumps(resultado)
     `);
 
-    // Retorna os resultados para o JavaScript
     return JSON.parse(result);
 }

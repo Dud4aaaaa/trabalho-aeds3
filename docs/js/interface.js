@@ -9,13 +9,6 @@ import {
 // ELEMENTOS DA INTERFACE
 // ========================================
 
-const canvasContainer = document.getElementById("canvasContainer");
-
-const zoomIn = document.getElementById("zoomIn");
-const zoomOut = document.getElementById("zoomOut");
-const zoomReset = document.getElementById("zoomReset");
-const zoomLevel = document.getElementById("zoomLevel");
-
 const fileInput = document.getElementById("fileInput");
 const fileName = document.getElementById("fileName");
 const uploadArea = document.getElementById("uploadArea");
@@ -26,26 +19,38 @@ const resetBtn = document.getElementById("resetBtn");
 const canvas = document.getElementById("imageCanvas");
 const ctx = canvas.getContext("2d");
 
+const canvasContainer = document.getElementById("canvasContainer");
 const emptyState = document.getElementById("emptyState");
 const statusBar = document.getElementById("statusBar");
 
 const dimensions = document.getElementById("dimensions");
+const vertices = document.getElementById("vertices");
 const executionTime = document.getElementById("executionTime");
 const distance = document.getElementById("distance");
+
+const pathOutput = document.getElementById("pathOutput");
+
+const zoomIn = document.getElementById("zoomIn");
+const zoomOut = document.getElementById("zoomOut");
+const zoomReset = document.getElementById("zoomReset");
+const zoomLevel = document.getElementById("zoomLevel");
 
 
 // ========================================
 // ESTADO DA APLICAÇÃO
 // ========================================
 
+let selectedFile = null;
+let processingResult = null;
+let originalImage = null;
+
+let isProcessing = false;
+let selectionVersion = 0;
+
 let zoom = 1;
 
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 50;
-
-let selectedFile = null;
-let processingResult = null;
-let isProcessing = false;
 
 
 // ========================================
@@ -60,6 +65,23 @@ function setStatus(message, type = "") {
     if (type) {
         statusBar.classList.add(type);
     }
+}
+
+
+// ========================================
+// LIMPAR RESULTADOS
+// ========================================
+
+function clearResults() {
+
+    processingResult = null;
+
+    vertices.textContent = "—";
+    distance.textContent = "—";
+    executionTime.textContent = "—";
+
+    pathOutput.textContent =
+        "Nenhum caminho processado.";
 }
 
 
@@ -83,8 +105,12 @@ async function selectFile(file) {
         return;
     }
 
+    const currentVersion = ++selectionVersion;
+
     selectedFile = null;
-    processingResult = null;
+    originalImage = null;
+
+    clearResults();
 
     processBtn.disabled = true;
 
@@ -93,7 +119,14 @@ async function selectFile(file) {
 
     image.onload = () => {
 
+        URL.revokeObjectURL(url);
+
+        if (currentVersion !== selectionVersion) {
+            return;
+        }
+
         selectedFile = file;
+        originalImage = image;
 
         canvas.width = image.naturalWidth;
         canvas.height = image.naturalHeight;
@@ -103,15 +136,12 @@ async function selectFile(file) {
         canvas.hidden = false;
         emptyState.hidden = true;
 
-        fitImage();
-
         fileName.textContent = file.name;
 
         dimensions.textContent =
             `${canvas.width} × ${canvas.height}`;
 
-        executionTime.textContent = "—";
-        distance.textContent = "—";
+        fitImage();
 
         processBtn.disabled = false;
         resetBtn.disabled = false;
@@ -120,13 +150,15 @@ async function selectFile(file) {
             "Imagem carregada. Clique em Processar imagem.",
             "success"
         );
-
-        URL.revokeObjectURL(url);
     };
 
     image.onerror = () => {
 
         URL.revokeObjectURL(url);
+
+        if (currentVersion !== selectionVersion) {
+            return;
+        }
 
         resetInterface();
 
@@ -195,14 +227,12 @@ processBtn.addEventListener("click", async () => {
     }
 
     isProcessing = true;
-    processingResult = null;
+
+    clearResults();
 
     processBtn.disabled = true;
     resetBtn.disabled = true;
     fileInput.disabled = true;
-
-    distance.textContent = "—";
-    executionTime.textContent = "—";
 
     setStatus(
         "Inicializando ambiente Python...",
@@ -218,14 +248,15 @@ processBtn.addEventListener("click", async () => {
             "processing"
         );
 
-        // Permite atualizar a interface
         await new Promise(
             resolve => setTimeout(resolve, 50)
         );
 
+        // Restaura a imagem original
+        restoreImage();
+
         const start = performance.now();
 
-        // Recebe os resultados do Python
         const result = await processBitmap(selectedFile);
 
         const end = performance.now();
@@ -233,22 +264,26 @@ processBtn.addEventListener("click", async () => {
         processingResult = result;
 
         console.log("Resultado recebido:", result);
-        console.log("Caminho encontrado:", result.caminho);
-        console.log("Distância:", result.distancia);
 
-        // Atualiza o tempo de execução
+        // Atualiza as informações
+        dimensions.textContent =
+            `${result.largura} × ${result.altura}`;
+
+        vertices.textContent =
+            result.vertices.toLocaleString("pt-BR");
+
         executionTime.textContent =
             `${(end - start).toFixed(2)} ms`;
 
-        // Atualiza a distância
         distance.textContent = result.encontrado
             ? `${result.distancia} passos`
             : "Sem caminho";
 
-        // Atualiza o status
         if (result.encontrado) {
-            
+
             drawPath(result.caminho);
+
+            showDirections(result);
 
             setStatus(
                 `Menor caminho encontrado! ${result.distancia} passos.`,
@@ -257,11 +292,13 @@ processBtn.addEventListener("click", async () => {
 
         } else {
 
+            pathOutput.textContent =
+                "Não existe caminho entre a origem e o destino.";
+
             setStatus(
                 "Não existe caminho entre a origem e o destino.",
                 "error"
             );
-
         }
 
     } catch (error) {
@@ -280,47 +317,28 @@ processBtn.addEventListener("click", async () => {
         processBtn.disabled = false;
         resetBtn.disabled = false;
         fileInput.disabled = false;
-
     }
 });
 
 
 // ========================================
-// LIMPAR INTERFACE
+// RESTAURAR IMAGEM ORIGINAL
 // ========================================
 
-function resetInterface() {
+function restoreImage() {
 
-        zoom = 1;
+    if (!originalImage) return;
 
-    canvas.style.width = "";
-    canvas.style.height = "";
+    ctx.clearRect(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
 
-    zoomLevel.textContent = "100%";
-
-    selectedFile = null;
-    processingResult = null;
-
-    fileInput.value = "";
-
-    fileName.textContent = "Nenhum arquivo selecionado";
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    canvas.hidden = true;
-    emptyState.hidden = false;
-
-    dimensions.textContent = "—";
-    executionTime.textContent = "—";
-    distance.textContent = "—";
-
-    processBtn.disabled = true;
-    resetBtn.disabled = true;
-
-    setStatus("Aguardando arquivo de entrada...");
+    ctx.drawImage(originalImage, 0, 0);
 }
 
-resetBtn.addEventListener("click", resetInterface);
 
 // ========================================
 // DESENHAR O CAMINHO ENCONTRADO
@@ -342,6 +360,31 @@ function drawPath(path) {
     }
 }
 
+
+// ========================================
+// EXIBIR SEQUÊNCIA DE SETAS
+// ========================================
+
+function showDirections(result) {
+
+    if (!result.encontrado) {
+
+        pathOutput.textContent = "Nenhum caminho encontrado.";
+
+        return;
+    }
+
+    const completeDirections = result.setas.join(" ");
+
+    const summary = result.setas_resumidas;
+
+    pathOutput.textContent =
+        `Total de movimentos: ${result.distancia}\n\n` +
+        `Caminho resumido:\n${summary}\n\n` +
+        `Sequência completa:\n${completeDirections}`;
+}
+
+
 // ========================================
 // CONTROLE DE ZOOM E ESCALA
 // ========================================
@@ -351,17 +394,20 @@ function updateZoom() {
     canvas.style.width = `${canvas.width * zoom}px`;
     canvas.style.height = `${canvas.height * zoom}px`;
 
-    zoomLevel.textContent = `${Math.round(zoom * 100)}%`;
+    zoomLevel.textContent =
+        `${Math.round(zoom * 100)}%`;
 }
 
 
-// Ajusta a imagem automaticamente ao espaço disponível
 function fitImage() {
 
     if (!selectedFile) return;
 
-    const availableWidth = canvasContainer.clientWidth - 40;
-    const availableHeight = canvasContainer.clientHeight - 40;
+    const availableWidth =
+        canvasContainer.clientWidth - 40;
+
+    const availableHeight =
+        canvasContainer.clientHeight - 40;
 
     const scaleX = availableWidth / canvas.width;
     const scaleY = availableHeight / canvas.height;
@@ -375,7 +421,6 @@ function fitImage() {
 }
 
 
-// Aumentar zoom
 zoomIn.addEventListener("click", () => {
 
     if (!selectedFile) return;
@@ -386,7 +431,6 @@ zoomIn.addEventListener("click", () => {
 });
 
 
-// Diminuir zoom
 zoomOut.addEventListener("click", () => {
 
     if (!selectedFile) return;
@@ -397,8 +441,56 @@ zoomOut.addEventListener("click", () => {
 });
 
 
-// Restaurar enquadramento
 zoomReset.addEventListener("click", () => {
 
     fitImage();
 });
+
+
+// ========================================
+// LIMPAR INTERFACE
+// ========================================
+
+function resetInterface() {
+
+    if (isProcessing) return;
+
+    selectionVersion++;
+
+    selectedFile = null;
+    originalImage = null;
+
+    clearResults();
+
+    fileInput.value = "";
+
+    fileName.textContent =
+        "Nenhum arquivo selecionado";
+
+    ctx.clearRect(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
+
+    canvas.hidden = true;
+    emptyState.hidden = false;
+
+    dimensions.textContent = "—";
+
+    zoom = 1;
+
+    canvas.style.width = "";
+    canvas.style.height = "";
+
+    zoomLevel.textContent = "100%";
+
+    processBtn.disabled = true;
+    resetBtn.disabled = true;
+
+    setStatus("Aguardando arquivo de entrada...");
+}
+
+
+resetBtn.addEventListener("click", resetInterface);
