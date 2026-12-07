@@ -1,7 +1,11 @@
+
 let pyodide = null;
 
 
-// Carrega um arquivo Python original do projeto
+// ========================================
+// CARREGAMENTO DOS MÓDULOS PYTHON
+// ========================================
+
 async function loadPythonFile(filename) {
 
     const response = await fetch(`../${filename}`);
@@ -18,7 +22,10 @@ async function loadPythonFile(filename) {
 }
 
 
-// Inicializa o ambiente Python
+// ========================================
+// INICIALIZAÇÃO DO PYTHON
+// ========================================
+
 export async function initializePython() {
 
     if (pyodide !== null) {
@@ -42,6 +49,11 @@ export async function initializePython() {
     return pyodide;
 }
 
+
+// ========================================
+// PROCESSAMENTO DA IMAGEM
+// ========================================
+
 export async function processBitmap(file) {
 
     const python = await initializePython();
@@ -53,13 +65,24 @@ export async function processBitmap(file) {
     // Salva a imagem no sistema de arquivos virtual
     python.FS.writeFile("entrada.bmp", bytes);
 
-    // Executa a função original da Duda
-    python.runPython(`
+    // Executa o algoritmo original da Duda
+    const result = python.runPython(`
+import json
 from grafo import resolver
 
 grafo, caminho = resolver("entrada.bmp")
 
+resultado = {
+    "encontrado": bool(caminho),
+    "caminho": list(caminho) if caminho else [],
+    "distancia": len(caminho) - 1 if caminho else None
+}
+
 print("Processamento concluído!")
-print("Caminho encontrado:", caminho)
+
+json.dumps(resultado)
     `);
+
+    // Retorna os resultados para o JavaScript
+    return JSON.parse(result);
 }

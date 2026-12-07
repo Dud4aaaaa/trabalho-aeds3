@@ -541,3 +541,18 @@ select:focus-visible {
         margin-left: 0;
     }
 }
+
+/* ========================================
+   ZOOM E ESCALA DA PLANTA
+======================================== */
+
+#canvasContainer {
+    overflow: auto;
+}
+
+#imageCanvas {
+    image-rendering: pixelated;
+    max-width: none;
+    max-height: none;
+    flex-shrink: 0;
+}
