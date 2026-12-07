@@ -9,6 +9,14 @@ import {
 // ELEMENTOS DA INTERFACE
 // ========================================
 
+const playBtn = document.getElementById("playBtn");
+const pauseBtn = document.getElementById("pauseBtn");
+const restartBtn = document.getElementById("restartBtn");
+
+const speedControl = document.getElementById("speedControl");
+const progressBar = document.getElementById("progressBar");
+const stepCounter = document.getElementById("stepCounter");
+
 const fileInput = document.getElementById("fileInput");
 const fileName = document.getElementById("fileName");
 const uploadArea = document.getElementById("uploadArea");
@@ -39,6 +47,12 @@ const zoomLevel = document.getElementById("zoomLevel");
 // ========================================
 // ESTADO DA APLICAÇÃO
 // ========================================
+
+let currentStep = 0;
+let animationTimer = null;
+let isPlaying = false;
+
+const BASE_INTERVAL = 100;
 
 let selectedFile = null;
 let processingResult = null;
@@ -75,6 +89,8 @@ function setStatus(message, type = "") {
 function clearResults() {
 
     processingResult = null;
+
+    resetAnimation();
 
     vertices.textContent = "—";
     distance.textContent = "—";
@@ -285,6 +301,8 @@ processBtn.addEventListener("click", async () => {
 
             showDirections(result);
 
+             initializeAnimation();
+
             setStatus(
                 `Menor caminho encontrado! ${result.distancia} passos.`,
                 "success"
@@ -494,3 +512,216 @@ function resetInterface() {
 
 
 resetBtn.addEventListener("click", resetInterface);
+
+
+
+// ========================================
+// SIMULAÇÃO DO DESLOCAMENTO
+// ========================================
+
+function updateAnimationControls() {
+
+    const hasPath = Boolean(processingResult?.encontrado);
+
+    playBtn.disabled = !hasPath || isPlaying;
+    pauseBtn.disabled = !hasPath || !isPlaying;
+    restartBtn.disabled = !hasPath;
+
+    progressBar.disabled = !hasPath;
+    speedControl.disabled = !hasPath;
+}
+
+
+function renderAnimation() {
+
+    if (!processingResult?.encontrado) return;
+
+    const path = processingResult.caminho;
+
+    restoreImage();
+
+    // Mantém o caminho completo em azul
+    drawPath(path);
+
+    // Identifica a posição atual
+    const vertex = path[currentStep];
+
+    const x = vertex % canvas.width;
+    const y = Math.floor(vertex / canvas.width);
+
+    // Marcador laranja
+    ctx.fillStyle = "#f97316";
+
+    ctx.fillRect(x, y, 1, 1);
+
+    // Atualiza o progresso
+    progressBar.max = path.length - 1;
+    progressBar.value = currentStep;
+
+    stepCounter.textContent =
+        `Passo ${currentStep} de ${path.length - 1}`;
+}
+
+
+function pauseAnimation() {
+
+    clearTimeout(animationTimer);
+
+    animationTimer = null;
+    isPlaying = false;
+
+    updateAnimationControls();
+}
+
+
+function animationStep() {
+
+    if (!isPlaying || !processingResult?.encontrado) {
+        return;
+    }
+
+    const lastStep = processingResult.caminho.length - 1;
+
+    if (currentStep >= lastStep) {
+
+        pauseAnimation();
+
+        setStatus(
+            "Simulação concluída! Destino alcançado.",
+            "success"
+        );
+
+        return;
+    }
+
+    const speed = Number(speedControl.value) || 1;
+
+    animationTimer = setTimeout(() => {
+
+        if (!isPlaying) return;
+
+        currentStep++;
+
+        renderAnimation();
+
+        animationStep();
+
+    }, BASE_INTERVAL / speed);
+}
+
+
+function playAnimation() {
+
+    if (!processingResult?.encontrado || isPlaying) {
+        return;
+    }
+
+    const lastStep = processingResult.caminho.length - 1;
+
+    if (currentStep >= lastStep) {
+        currentStep = 0;
+    }
+
+    isPlaying = true;
+
+    renderAnimation();
+    updateAnimationControls();
+
+    setStatus(
+        "Simulando deslocamento do equipamento...",
+        "processing"
+    );
+
+    animationStep();
+}
+
+
+function restartAnimation() {
+
+    pauseAnimation();
+
+    currentStep = 0;
+
+    renderAnimation();
+
+    setStatus(
+        "Simulação reiniciada.",
+        "success"
+    );
+}
+
+
+function resetAnimation() {
+
+    clearTimeout(animationTimer);
+
+    animationTimer = null;
+    isPlaying = false;
+    currentStep = 0;
+
+    progressBar.max = 0;
+    progressBar.value = 0;
+
+    stepCounter.textContent = "Passo 0 de 0";
+
+    updateAnimationControls();
+}
+
+
+function initializeAnimation() {
+
+    resetAnimation();
+
+    if (!processingResult?.encontrado) return;
+
+    progressBar.max = processingResult.caminho.length - 1;
+
+    stepCounter.textContent =
+        `Passo 0 de ${processingResult.distancia}`;
+
+    updateAnimationControls();
+}
+
+
+// ========================================
+// EVENTOS DA SIMULAÇÃO
+// ========================================
+
+playBtn.addEventListener("click", playAnimation);
+
+pauseBtn.addEventListener("click", () => {
+
+    pauseAnimation();
+
+    setStatus("Simulação pausada.");
+});
+
+restartBtn.addEventListener("click", restartAnimation);
+
+
+progressBar.addEventListener("input", () => {
+
+    if (!processingResult?.encontrado) return;
+
+    pauseAnimation();
+
+    currentStep = Number(progressBar.value);
+
+    renderAnimation();
+
+    setStatus("Simulação pausada.");
+});
+
+
+speedControl.addEventListener("change", () => {
+
+    if (isPlaying) {
+
+        clearTimeout(animationTimer);
+
+        animationStep();
+    }
+});
+
+
+updateAnimationControls();
