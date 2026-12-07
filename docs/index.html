@@ -1,0 +1,243 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Sistema BIM</title>
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+    <header class="header">
+        <div class="brand">
+            <span class="brand-icon">⬡</span>
+
+            <div>
+                <h1>Sistema BIM</h1>
+                <p>Análise de acessibilidade e movimentação</p>
+            </div>
+        </div>
+
+        <span class="header-tag">AEDS III | UFOP</span>
+    </header>
+
+    <main class="workspace">
+
+        <!-- Painel lateral de controle -->
+        <aside class="sidebar">
+
+            <section class="panel">
+                <h2>Arquivo de entrada</h2>
+
+                <div class="upload-area" id="uploadArea">
+                    <span class="upload-icon">⇧</span>
+
+                    <p>Arraste sua imagem aqui</p>
+                    <span>ou selecione um arquivo</span>
+
+                    <label for="fileInput" class="btn btn-primary">
+                        Selecionar imagem
+                    </label>
+
+                    <input
+                        type="file"
+                        id="fileInput"
+                        accept=".bmp"
+                        hidden
+                    >
+
+                    <small>Formato aceito: BMP</small>
+                </div>
+
+                <p id="fileName">Nenhum arquivo selecionado</p>
+
+                <button id="processBtn" class="btn btn-primary" disabled>
+                    Processar imagem
+                </button>
+
+                <button id="resetBtn" class="btn btn-secondary" disabled>
+                    Limpar
+                </button>
+            </section>
+
+            <!-- Informações do processamento -->
+            <section class="panel">
+                <h2>Informações</h2>
+
+                <div class="info-item">
+                    <span>Algoritmo</span>
+                    <strong>BFS</strong>
+                </div>
+
+                <div class="info-item">
+                    <span>Dimensões</span>
+                    <strong id="dimensions">—</strong>
+                </div>
+
+                <div class="info-item">
+                    <span>Vértices</span>
+                    <strong id="vertices">—</strong>
+                </div>
+
+                <div class="info-item">
+                    <span>Distância</span>
+                    <strong id="distance">—</strong>
+                </div>
+
+                <div class="info-item">
+                    <span>Tempo de execução</span>
+                    <strong id="executionTime">—</strong>
+                </div>
+            </section>
+
+            <!-- Legenda -->
+            <section class="panel">
+                <h2>Legenda</h2>
+
+                <div class="legend-item">
+                    <span class="color origin"></span>
+                    Equipamento (origem)
+                </div>
+
+                <div class="legend-item">
+                    <span class="color destination"></span>
+                    Área de manutenção
+                </div>
+
+                <div class="legend-item">
+                    <span class="color obstacle"></span>
+                    Obstáculo
+                </div>
+
+                <div class="legend-item">
+                    <span class="color free"></span>
+                    Área livre
+                </div>
+
+                <div class="legend-item">
+                    <span class="color path"></span>
+                    Caminho encontrado
+                </div>
+            </section>
+
+        </aside>
+
+        <!-- Área principal de visualização -->
+        <section class="main-content">
+
+            <div class="panel visualization-panel">
+
+                <div class="panel-header">
+                    <h2>Visualização do projeto</h2>
+
+                    <div class="zoom-controls">
+                        <button id="zoomOut">−</button>
+                        <span id="zoomLevel">100%</span>
+                        <button id="zoomIn">+</button>
+                        <button id="zoomReset">↺</button>
+                    </div>
+                </div>
+
+                <div class="canvas-container" id="canvasContainer">
+
+                    <div class="empty-state" id="emptyState">
+                        <span class="empty-icon">▧</span>
+                        <h3>Nenhuma imagem carregada</h3>
+                        <p>Selecione um arquivo BMP para começar.</p>
+                    </div>
+
+                    <canvas id="imageCanvas" hidden></canvas>
+
+                </div>
+
+                <div class="status-bar" id="statusBar">
+                    Aguardando arquivo de entrada...
+                </div>
+
+            </div>
+
+            <!-- Controle da simulação -->
+            <section class="panel">
+
+                <h2>Simulação do deslocamento</h2>
+
+                <div class="simulation-controls">
+
+                    <button id="playBtn" disabled>▶ Iniciar</button>
+
+                    <button id="pauseBtn" disabled>Ⅱ Pausar</button>
+
+                    <button id="restartBtn" disabled>↺ Reiniciar</button>
+
+                    <label for="speedControl">Velocidade:</label>
+
+                    <select id="speedControl">
+                        <option value="0.5">0,5x</option>
+                        <option value="1" selected>1x</option>
+                        <option value="2">2x</option>
+                        <option value="5">5x</option>
+                    </select>
+
+                </div>
+
+                <input
+                    type="range"
+                    id="progressBar"
+                    min="0"
+                    max="100"
+                    value="0"
+                    disabled
+                >
+
+                <p id="stepCounter">Passo 0 de 0</p>
+
+            </section>
+
+            <!-- Resultado -->
+            <section class="panel">
+
+                <div class="panel-header">
+                    <h2>Sequência de deslocamento</h2>
+
+                    <button id="downloadBtn" disabled>
+                        Baixar resultado
+                    </button>
+                </div>
+
+                <div class="path-output" id="pathOutput">
+                    O caminho encontrado será exibido aqui.
+                </div>
+
+            </section>
+
+        </section>
+
+    </main>
+
+
+    <footer class="site-footer">
+    <p class="footer-authors">
+        Produzido por <strong>Gerson Pardim Bernardino</strong>
+        e <strong>Maria Eduarda Santos Silva</strong>
+    </p>
+
+    <p class="footer-university">
+        Universidade Federal de Ouro Preto (UFOP)
+    </p>
+
+    <p class="footer-discipline">
+        Trabalho Prático I — Algoritmos e Estruturas de Dados III
+        | 2026
+    </p>
+</footer>
+
+    <script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
+
+    <script type="module" src="js/interface.js"></script>
+
+</body>
+</html>
