@@ -9,6 +9,8 @@ import {
 // ELEMENTOS DA INTERFACE
 // ========================================
 
+const downloadBtn = document.getElementById("downloadBtn");
+
 const playBtn = document.getElementById("playBtn");
 const pauseBtn = document.getElementById("pauseBtn");
 const restartBtn = document.getElementById("restartBtn");
@@ -91,6 +93,8 @@ function clearResults() {
     processingResult = null;
 
     resetAnimation();
+
+    downloadBtn.disabled = true;
 
     vertices.textContent = "—";
     distance.textContent = "—";
@@ -278,6 +282,8 @@ processBtn.addEventListener("click", async () => {
         const end = performance.now();
 
         processingResult = result;
+
+        downloadBtn.disabled = false;
 
         console.log("Resultado recebido:", result);
 
@@ -725,3 +731,73 @@ speedControl.addEventListener("change", () => {
 
 
 updateAnimationControls();
+
+// ========================================
+// EXPORTAÇÃO DOS RESULTADOS
+// ========================================
+
+function downloadResult() {
+
+    if (!processingResult || !selectedFile) {
+        return;
+    }
+
+    const result = processingResult;
+
+    const content = [
+        "========================================",
+        "          SISTEMA BIM - AEDS III",
+        "========================================",
+        "",
+        `Arquivo: ${selectedFile.name}`,
+        "Algoritmo: Busca em Largura (BFS)",
+        `Dimensões: ${result.largura} x ${result.altura}`,
+        `Vértices: ${result.vertices}`,
+        `Tempo de execução: ${executionTime.textContent}`,
+        "",
+        `Caminho encontrado: ${result.encontrado ? "Sim" : "Não"}`,
+        `Distância: ${result.encontrado ? result.distancia + " passos" : "Sem caminho"}`,
+        "",
+        "CAMINHO RESUMIDO:",
+        result.encontrado
+            ? result.setas_resumidas
+            : "Não existe caminho.",
+        "",
+        "SEQUÊNCIA COMPLETA:",
+        result.encontrado
+            ? result.setas.join(" ")
+            : "Não existe caminho.",
+        "",
+        "========================================",
+        "Universidade Federal de Ouro Preto",
+        "Trabalho Prático - AEDS III",
+        "========================================"
+    ].join("\n");
+
+    const blob = new Blob(
+        [content],
+        { type: "text/plain;charset=utf-8" }
+    );
+
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+
+    const baseName = selectedFile.name.replace(/\.bmp$/i, "");
+
+    link.href = url;
+    link.download = `resultado_${baseName}.txt`;
+
+    document.body.appendChild(link);
+
+    link.click();
+
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+
+downloadBtn.addEventListener("click", downloadResult);
+
+downloadBtn.disabled = true;
